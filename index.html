@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>簡易 調整アプリ</title>
+
+<style>
+body{
+    font-family: sans-serif;
+    background:#f5f5f5;
+    margin:0;
+    padding:20px;
+}
+
+.container{
+    max-width:1000px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+h1{
+    margin-top:0;
+}
+
+input, button, select{
+    padding:8px;
+    margin:5px;
+}
+
+button{
+    cursor:pointer;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+th, td{
+    border:1px solid #ddd;
+    padding:10px;
+    text-align:center;
+}
+
+th{
+    background:#f0f0f0;
+}
+
+.good{
+    background:#d4edda;
+}
+
+.maybe{
+    background:#fff3cd;
+}
+
+.bad{
+    background:#f8d7da;
+}
+
+.summary{
+    margin-top:20px;
+    padding:10px;
+    background:#eef;
+    border-radius:8px;
+}
+
+.top-controls{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>簡易 日程調整アプリ</h1>
+
+<div class="top-controls">
+    <input type="text" id="eventName" placeholder="イベント名">
+    
+    <input type="text" id="candidateInput" placeholder="候補日 例: 5/30 19:00">
+    <button onclick="addCandidate()">候補日追加</button>
+
+    <input type="text" id="memberInput" placeholder="参加者名">
+    <button onclick="addMember()">参加者追加</button>
+
+    <button onclick="saveData()">保存</button>
+    <button onclick="loadData()">読込</button>
+</div>
+
+<div id="tableArea"></div>
+
+<div class="summary" id="summaryArea">
+集計結果がここに表示されます
+</div>
+
+</div>
+
+<script>
+
+let candidates = [];
+let members = [];
+let answers = {};
+
+function addCandidate(){
+    const val = document.getElementById("candidateInput").value.trim();
+
+    if(!val) return;
+
+    candidates.push(val);
+    document.getElementById("candidateInput").value = "";
+
+    render();
+}
+
+function addMember(){
+    const val = document.getElementById("memberInput").value.trim();
+
+    if(!val) return;
+
+    members.push(val);
+    answers[val] = {};
+
+    candidates.forEach(c=>{
+        answers[val][c] = "○";
+    });
+
+    document.getElementById("memberInput").value = "";
+
+    render();
+}
+
+function setAnswer(member, candidate, value){
+    answers[member][candidate] = value;
+    renderSummary();
+}
+
+function render(){
+
+    let html = "";
+
+    if(candidates.length === 0 || members.length === 0){
+        html = "<p>候補日と参加者を追加してください</p>";
+        document.getElementById("tableArea").innerHTML = html;
+        return;
+    }
+
+    html += "<table>";
+
+    html += "<tr>";
+    html += "<th>参加者</th>";
+
+    candidates.forEach(c=>{
+        html += `<th>${c}</th>`;
+    });
+
+    html += "</tr>";
+
+    members.forEach(m=>{
+
+        html += `<tr>`;
+        html += `<td>${m}</td>`;
+
+        candidates.forEach(c=>{
+
+            const val = answers[m][c] || "○";
+
+            let cls = "";
+
+            if(val === "○") cls = "good";
+            if(val === "△") cls = "maybe";
+            if(val === "×") cls = "bad";
+
+            html += `
+            <td class="${cls}">
+                <select onchange="setAnswer('${m}','${c}',this.value)">
+                    <option value="○" ${val==="○"?"selected":""}>○</option>
+                    <option value="△" ${val==="△"?"selected":""}>△</option>
+                    <option value="×" ${val==="×"?"selected":""}>×</option>
+                </select>
+            </td>
+            `;
+        });
+
+        html += `</tr>`;
+    });
+
+    html += "</table>";
+
+    document.getElementById("tableArea").innerHTML = html;
+
+    renderSummary();
+}
+
+function renderSummary(){
+
+    let result = "<h3>集計</h3>";
+
+    candidates.forEach(c=>{
+
+        let ok = 0;
+        let maybe = 0;
+        let ng = 0;
+
+        members.forEach(m=>{
+
+            const val = answers[m][c];
+
+            if(val==="○") ok++;
+            if(val==="△") maybe++;
+            if(val==="×") ng++;
+        });
+
+        result += `
+        <p>
+        <strong>${c}</strong><br>
+        ○ ${ok}人　
+        △ ${maybe}人　
+        × ${ng}人
+        </p>
+        `;
+    });
+
+    document.getElementById("summaryArea").innerHTML = result;
+}
+
+function saveData(){
+
+    const data = {
+        eventName: document.getElementById("eventName").value,
+        candidates,
+        members,
+        answers
+    };
+
+    localStorage.setItem("scheduleApp", JSON.stringify(data));
+
+    alert("保存しました");
+}
+
+function loadData(){
+
+    const data = localStorage.getItem("scheduleApp");
+
+    if(!data){
+        alert("保存データなし");
+        return;
+    }
+
+    const parsed = JSON.parse(data);
+
+    document.getElementById("eventName").value = parsed.eventName;
+
+    candidates = parsed.candidates;
+    members = parsed.members;
+    answers = parsed.answers;
+
+    render();
+
+    alert("読み込みました");
+}
+
+</script>
+
+</body>
+</html>
